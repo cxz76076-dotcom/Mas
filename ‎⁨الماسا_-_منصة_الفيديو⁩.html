@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الماسا | Almaza</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Cairo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { cairo: ['Cairo', 'sans-serif'] },
+          colors: {
+            navy: {
+              bg: '#0b0f19',
+              surface: '#121926',
+              card: '#172133',
+              border: '#222e42',
+            },
+            accent: {
+              blue: '#3b82f6',
+              glow: '#60a5fa',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      font-family: 'Cairo', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #0b0f19;
+      background-image:
+        radial-gradient(circle at 85% 0%, rgba(59, 130, 246, 0.12), transparent 45%),
+        radial-gradient(circle at 10% 90%, rgba(37, 99, 235, 0.08), transparent 40%);
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b0f19; }
+    ::-webkit-scrollbar-thumb { background: #222e42; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b82f6; }
+
+    /* Hide horizontal scrollbar on category strip while keeping scroll */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Active Glowing Card */
+    .card-active-glow {
+      border-color: #3b82f6 !important;
+      box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.55), 0 0 22px rgba(59, 130, 246, 0.25);
+    }
+
+    /* YouTube-Style Player Controls & Progress Bar */
+    .yt-player {
+      position: relative;
+      background: #000;
+      aspect-ratio: 16 / 9;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    .yt-controls {
+      position: absolute;
+      inset-x: 0;
+      bottom: 0;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.55) 55%, transparent 100%);
+      padding: 28px 14px 10px;
+      transition: opacity 0.25s ease;
+      z-index: 20;
+    }
+
+    .yt-player.controls-hidden .yt-controls {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .yt-player.controls-hidden {
+      cursor: none;
+    }
+
+    /* Interactive Scrub Bar */
+    .yt-progress-container {
+      position: relative;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      margin-bottom: 6px;
+    }
+
+    .yt-progress-track {
+      position: relative;
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 9999px;
+      transition: height 0.12s ease;
+    }
+    .yt-progress-container:hover .yt-progress-track {
+      height: 6px;
+    }
+
+    .yt-progress-buffer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.38);
+      border-radius: 9999px;
+      width: 0%;
+    }
+
+    .yt-progress-filled {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      background: linear-gradient(90deg, #3b82f6, #60a5fa);
+      border-radius: 9999px;
+      width: 0%;
+    }
+
+    .yt-progress-thumb {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 14px;
+      height: 14px;
+      background: #3b82f6;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.9);
+      transition: transform 0.12s ease;
+    }
+    .yt-progress-container:hover .yt-progress-thumb,
+    .yt-progress-container.dragging .yt-progress-thumb {
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .yt-tooltip {
+      position: absolute;
+      bottom: 22px;
+      transform: translateX(-50%);
+      background: rgba(11, 15, 25, 0.95);
+      border: 1px solid #222e42;
+      color: #fff;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 2px 7px;
+      border-radius: 6px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.1s ease;
+      white-space: nowrap;
+    }
+    .yt-progress-container:hover .yt-tooltip {
+      opacity: 1;
+    }
+
+    /* Volume Slider Expand */
+    .yt-volume-wrap {
+      display: flex;
+      align-items: center;
+    }
+    .yt-volume-slider {
+      width: 0;
+      opacity: 0;
+      overflow: hidden;
+      transition: width 0.2s ease, opacity 0.2s ease, margin 0.2s ease;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.3);
+      outline: none;
+      cursor: pointer;
+    }
+    .yt-volume-wrap:hover .yt-volume-slider,
+    .yt-volume-slider:focus {
+      width: 68px;
+      opacity: 1;
+      margin-inline-start: 6px;
+    }
+    .yt-volume-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    /* Play/Pause Ripple Animation */
+    @keyframes ripplePop {
+      0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.7); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.45); }
+    }
+    .yt-ripple {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: rgba(11, 15, 25, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 15;
+    }
+    .yt-ripple.animate {
+      animation: ripplePop 0.55s ease-out forwards;
+    }
+
+    /* Double-Tap Skip Badge */
+    .yt-skip-badge {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(11, 15, 25, 0.78);
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: 9999px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      z-index: 16;
+    }
+    .yt-skip-badge.show { opacity: 1; }
+
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0b0f19] text-[#f1f5f9] flex flex-col">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="sticky top-0 z-40 bg-[#0b0f19]/90 backdrop-blur-xl border-b border-[#222e42]">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <button onclick="showHome()" class="flex items-center gap-2.5 shrink-0 focus:outline-none group">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#3b82f6] to-[#1d4ed8] flex items-center justify-center shadow-lg shadow-blue-500/35 border border-blue-400/30 group-hover:scale-105 transition-transform">
+          <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 2L2 9l10 13L22 9 12 2zm0 4.5L16.5 9 12 15 7.5 9 12 6.5z"/>
+          </svg>
+        </div>
+        <span class="text-xl font-black tracking-tight text-white">الماسا</span>
+      </button>
+
+      <!-- Search Bar -->
+      <div class="flex-1 max-w-xl mx-2">
+        <div class="relative w-full">
+          <input
+            type="text"
+            id="searchInput"
+            oninput="handleSearch(this.value)"
+            placeholder="ابحث باسم الفيديو..."
+            class="w-full bg-[#121926] border border-[#222e42] focus:border-[#3b82f6] rounded-full py-2 pr-10 pl-4 text-sm text-[#f1f5f9] placeholder-[#94a3b8] outline-none transition-all focus:shadow-[0_0_0_3px_rgba(59,130,246,0.18)]"
+          />
+          <svg class="w-4 h-4 text-[#94a3b8] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Spacer to keep top bar balanced cleanly -->
+      <div class="w-9 shrink-0" aria-hidden="true"></div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN ==================== -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-5 flex-1">
+
+    <!-- 1. HOME VIEW -->
+    <section id="view-home" class="space-y-5">
+      <!-- Category Filter Chips (clean entry layout) -->
+      <div id="categoryChips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <button data-cat="all" onclick="selectCategory('all')" class="cat-chip px-4 py-1.5 rounded-full text-xs font-extrabold bg-[#3b82f6] text-white border border-[#3b82f6] shadow-[0_0_14px_rgba(59,130,246,0.35)] shrink-0 transition-all">
+          الكل
+        </button>
+        <button data-cat="short" onclick="selectCategory('short')" class="cat-chip px-4 py-1.5 rounded-full text-xs font-bold bg-[#121926] text-[#94a3b8] hover:text-white border border-[#222e42] hover:border-[#3b82f6]/60 shrink-0 transition-all">
+          قصيرة
+        </button>
+        <button data-cat="long" onclick="selectCategory('long')" class="cat-chip px-4 py-1.5 rounded-full text-xs font-bold bg-[#121926] text-[#94a3b8] hover:text-white border border-[#222e42] hover:border-[#3b82f6]/60 shrink-0 transition-all">
+          طويلة
+        </button>
+      </div>
+
+      <!-- Loading State -->
+      <div id="loadingState" class="hidden py-24 text-center space-y-3">
+        <div class="w-10 h-10 border-4 border-[#222e42] border-t-[#3b82f6] rounded-full animate-spin mx-auto"></div>
+        <p class="text-sm text-[#94a3b8]">جاري تحميل الفيديوهات...</p>
+      </div>
+
+      <!-- Clean Empty State (no setup prompts or clutter) -->
+      <div id="emptyState" class="hidden py-24 text-center">
+        <div class="inline-flex flex-col items-center gap-3 px-8 py-7 rounded-3xl bg-[#121926] border border-[#222e42]">
+          <div class="w-12 h-12 rounded-2xl bg-[#172133] border border-[#222e42] flex items-center justify-center text-[#60a5fa]">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+            </svg>
+          </div>
+          <p class="text-base font-bold text-[#94a3b8]">لا توجد فيديوهات حالياً</p>
+        </div>
+      </div>
+
+      <!-- Video Grid -->
+      <div id="videoGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+
+      <!-- No Search / Filter Results -->
+      <div id="noResults" class="hidden py-16 text-center bg-[#121926] border border-[#222e42] rounded-2xl text-sm text-[#94a3b8]">
+        لا توجد فيديوهات تطابق بحثك.
+      </div>
+    </section>
+
+    <!-- 2. YOUTUBE-STYLE PLAYER VIEW -->
+    <section id="view-player" class="hidden space-y-4">
+      <button onclick="showHome()" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#172133] border border-[#222e42] hover:border-[#3b82f6] text-xs font-bold text-white transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        <span>العودة للفيديوهات</span>
+      </button>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Main Stage -->
+        <div class="lg:col-span-8 space-y-4">
+          <div id="ytPlayer" class="yt-player rounded-2xl border border-[#222e42] shadow-2xl" dir="ltr">
+            <video id="videoEl" class="w-full h-full object-contain bg-black block" playsinline preload="metadata"></video>
+
+            <!-- Center Ripple Feedback -->
+            <div id="ytRipple" class="yt-ripple">
+              <svg id="ytRippleIcon" class="w-8 h-8 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            </div>
+
+            <!-- Double-tap Skip Badges -->
+            <div id="skipBackBadge" class="yt-skip-badge left-6">« 10s</div>
+            <div id="skipFwdBadge" class="yt-skip-badge right-6">10s »</div>
+
+            <!-- Click / Double-tap Layer -->
+            <div id="ytClickLayer" class="absolute inset-0 z-10 cursor-pointer"></div>
+
+            <!-- Bottom YouTube Control Bar -->
+            <div class="yt-controls" id="ytControls">
+              <!-- Scrub Progress Bar -->
+              <div class="yt-progress-container" id="ytProgressContainer">
+                <div class="yt-progress-track">
+                  <div class="yt-progress-buffer" id="ytBufferBar"></div>
+                  <div class="yt-progress-filled" id="ytProgressBar"></div>
+                  <div class="yt-progress-thumb" id="ytProgressThumb"></div>
+                </div>
+                <div class="yt-tooltip" id="ytTooltip">00:00</div>
+              </div>
+
+              <!-- Buttons Row -->
+              <div class="flex items-center justify-between gap-2 text-white">
+                <!-- Left Group -->
+                <div class="flex items-center gap-1 sm:gap-2">
+                  <button onclick="togglePlay()" class="p-1.5 rounded-lg hover:bg-white/10 transition-colors" title="تشغيل/إيقاف (Space / K)">
+                    <svg id="ytPlayIcon" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                  </button>
+
+                  <button onclick="seekBy(-10)" class="p-1.5 rounded-lg hover:bg-white/10 text-xs font-bold font-mono" title="تأخير 10 ثوانٍ (J)">-10</button>
+                  <button onclick="seekBy(10)" class="p-1.5 rounded-lg hover:bg-white/10 text-xs font-bold font-mono" title="تقديم 10 ثوانٍ (L)">+10</button>
+
+                  <button onclick="playNextVideo()" class="p-1.5 rounded-lg hover:bg-white/10 transition-colors" title="الفيديو التالي">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                  </button>
+
+                  <div class="yt-volume-wrap">
+                    <button onclick="toggleMute()" class="p-1.5 rounded-lg hover:bg-white/10 transition-colors" title="كتم الصوت (M)">
+                      <svg id="ytVolIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM19.07 4.93a10 10 0 010 14.14"/>
+                      </svg>
+                    </button>
+                    <input id="ytVolSlider" type="range" min="0" max="1" step="0.05" value="1" oninput="setVolume(this.value)" class="yt-volume-slider" />
+                  </div>
+
+                  <span id="ytTime" class="text-[11px] sm:text-xs font-mono text-white/90 mr-1">00:00 / 00:00</span>
+                </div>
+
+                <!-- Right Group -->
+                <div class="flex items-center gap-1 sm:gap-2">
+                  <select id="ytSpeed" onchange="setSpeed(this.value)" class="bg-black/70 border border-white/20 rounded-md px-1.5 py-1 text-[11px] font-mono text-white outline-none cursor-pointer" title="السرعة">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2x</option>
+                  </select>
+
+                  <button onclick="togglePiP()" class="p-1.5 rounded-lg hover:bg-white/10 transition-colors" title="صورة داخل صورة">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <rect x="3" y="5" width="18" height="14" rx="2"/>
+                      <rect x="12" y="11" width="6" height="5" rx="1" fill="currentColor"/>
+                    </svg>
+                  </button>
+
+                  <button onclick="toggleFullscreen()" class="p-1.5 rounded-lg hover:bg-white/10 transition-colors" title="ملء الشاشة (F)">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Below Player: Video Title & Description strictly equal to Title -->
+          <div class="bg-[#121926] border border-[#222e42] rounded-2xl p-4 sm:p-5 space-y-2">
+            <h1 id="playerTitle" class="text-lg sm:text-xl font-extrabold text-white"></h1>
+            <p id="playerDescription" class="text-sm text-[#94a3b8] leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- Playlist Sidebar -->
+        <aside class="lg:col-span-4 bg-[#121926] border border-[#222e42] rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-extrabold text-white">قائمة الفيديوهات</h2>
+            <span id="playlistCount" class="text-xs text-[#94a3b8]"></span>
+          </div>
+          <div id="playlistContainer" class="space-y-2.5 max-h-[72vh] overflow-y-auto pl-1"></div>
+        </aside>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== SCRIPT ==================== -->
+  <script>
+    const VIDEO_EXTS = ['.mp4', '.webm', '.mov', '.m4v', '.mkv', '.avi'];
+
+    let videos = []; // [{ id, title, description, url, thumbnail, duration, durationSec }]
+    let searchQuery = '';
+    let activeCategory = 'all';
+    let currentIndex = -1;
+    let controlsTimer = null;
+    let isDragging = false;
+
+    /* -------------------- AUTO-DETECT GITHUB REPO -------------------- */
+    function detectRepository() {
+      const host = (window.location.hostname || '').toLowerCase();
+      const pathParts = (window.location.pathname || '').split('/').filter(Boolean);
+
+      // 1. GitHub Pages (*.github.io)
+      if (host.endsWith('.github.io')) {
+        const owner = host.slice(0, -'.github.io'.length);
+        if (!owner) return null;
+        // Project site: /<repo>/... | User/Org site: /...
+        const repo = pathParts.length > 0 ? pathParts[0] : `${owner}.github.io`;
+        return { owner, repo, branch: 'main' };
+      }
+
+      // 2. Relative / raw github hints if available
+      const metaOwner = document.querySelector('meta[name="github-owner"]')?.content?.trim();
+      const metaRepo = document.querySelector('meta[name="github-repo"]')?.content?.trim();
+      if (metaOwner && metaRepo) {
+        return { owner: metaOwner, repo: metaRepo, branch: 'main' };
+      }
+
+      return null;
+    }
+
+    /* -------------------- NAMING & VALIDATION -------------------- */
+    function normalizeVideoTitle(rawName) {
+      if (!rawName || typeof rawName !== 'string') return '';
+      let decoded = rawName;
+      try {
+        decoded = decodeURIComponent(rawName);
+      } catch {
+        decoded = rawName;
+      }
+      // Strip path prefix if any, then strip file extension
+      const base = decoded.split('/').pop() || '';
+      const withoutExt = base.replace(/\.(mp4|webm|mov|m4v|mkv|avi)$/i, '');
+      const cleaned = withoutExt
+        .replace(/[_-]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      // Reject empty or punctuation-only names
+      const meaningful = cleaned.replace(/[\s\p{P}\p{S}]/gu, '');
+      if (!meaningful) return '';
+      return cleaned;
+    }
+
+    function isSupportedVideo(filename) {
+      const lower = (filename || '').toLowerCase();
+      return VIDEO_EXTS.some((ext) => lower.endsWith(ext));
+    }
+
+    function formatTime(sec) {
+      if (!sec || !isFinite(sec) || sec < 0) return '00:00';
+      const s = Math.floor(sec);
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
+    }
+
+    /* -------------------- FETCH FROM GITHUB CONTENTS API -------------------- */
+    async function fetchContentsPath(owner, repo, branch, dirPath) {
+      const cleanPath = (dirPath || '').replace(/^\/+|\/+$/g, '');
+      const apiPath = cleanPath ? `/contents/${encodeURI(cleanPath)}` : '/contents';
+      const url = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}${apiPath}?ref=${encodeURIComponent(branch)}`;
+      const res = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
+    }
+
+    async function loadRepositoryVideos() {
+      const loading = document.getElementById('loadingState');
+      const empty = document.getElementById('emptyState');
+      const grid = document.getElementById('videoGrid');
+
+      grid.innerHTML = '';
+      empty.classList.add('hidden');
+      document.getElementById('noResults').classList.add('hidden');
+
+      const repoInfo = detectRepository();
+      if (!repoInfo) {
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      loading.classList.remove('hidden');
+      try {
+        const [rootItems, videoFolderItems] = await Promise.all([
+          fetchContentsPath(repoInfo.owner, repoInfo.repo, repoInfo.branch, '').catch(() => []),
+          fetchContentsPath(repoInfo.owner, repoInfo.repo, repoInfo.branch, 'videos').catch(() => [])
+        ]);
+
+        const combined = [...rootItems, ...videoFolderItems];
+        const seen = new Set();
+        const validList = [];
+
+        for (const item of combined) {
+          if (!item || item.type !== 'file' || !isSupportedVideo(item.name) || !item.download_url) continue;
+          const title = normalizeVideoTitle(item.name);
+          if (!title) continue;
+          const key = item.path || item.download_url;
+          if (seen.has(key)) continue;
+          seen.add(key);
+
+          validList.push({
+            id: item.sha || key,
+            title,
+            description: title, // Strictly matches the video's exact name
+            url: item.download_url,
+            thumbnail: '',
+            duration: '',
+            durationSec: 0
+          });
+        }
+
+        videos = validList;
+        if (videos.length === 0) {
+          empty.classList.remove('hidden');
+        } else {
+          renderHomeGrid();
+          hydrateThumbnailsAndDurations();
+        }
+      } catch {
+        videos = [];
+        empty.classList.remove('hidden');
+      } finally {
+        loading.classList.add('hidden');
+      }
+    }
+
+    /* -------------------- AUTO THUMBNAIL & DURATION CAPTURE -------------------- */
+    function captureVideoMeta(videoItem) {
+      return new Promise((resolve) => {
+        const probe = document.createElement('video');
+        probe.crossOrigin = 'anonymous';
+        probe.preload = 'metadata';
+        probe.muted = true;
+        probe.playsInline = true;
+
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          probe.removeAttribute('src');
+          probe.load();
+          resolve();
+        };
+
+        const timer = setTimeout(done, 5000);
+
+        probe.addEventListener('loadedmetadata', () => {
+          if (isFinite(probe.duration) && probe.duration > 0) {
+            videoItem.durationSec = probe.duration;
+            videoItem.duration = formatTime(probe.duration);
+          }
+          const seekTarget = isFinite(probe.duration) && probe.duration > 1 ? Math.min(1.5, probe.duration * 0.15) : 0.1;
+          try {
+            probe.currentTime = seekTarget;
+          } catch {
+            clearTimeout(timer);
+            done();
+          }
+        }, { once: true });
+
+        probe.addEventListener('seeked', () => {
+          try {
+            if (probe.videoWidth > 0 && probe.videoHeight > 0) {
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.min(640, probe.videoWidth);
+              canvas.height = Math.round((canvas.width / probe.videoWidth) * probe.videoHeight);
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(probe, 0, 0, canvas.width, canvas.height);
+              videoItem.thumbnail = canvas.toDataURL('image/jpeg', 0.8);
+            }
+          } catch {
+            // Fallback dark navy remains if canvas capture is tainted/blocked
+            videoItem.thumbnail = '';
+          }
+          clearTimeout(timer);
+          done();
+        }, { once: true });
+
+        probe.addEventListener('error', () => {
+          clearTimeout(timer);
+          done();
+        }, { once: true });
+
+        probe.src = videoItem.url;
+      });
+    }
+
+    async function hydrateThumbnailsAndDurations() {
+      for (let i = 0; i < videos.length; i++) {
+        await captureVideoMeta(videos[i]);
+        if (document.getElementById('view-home') && !document.getElementById('view-home').classList.contains('hidden')) {
+          renderHomeGrid();
+        }
+      }
+    }
+
+    /* -------------------- CATEGORIES & SEARCH -------------------- */
+    function selectCategory(cat) {
+      activeCategory = cat;
+      document.querySelectorAll('.cat-chip').forEach((btn) => {
+        const isActive = btn.dataset.cat === cat;
+        btn.className = isActive
+          ? 'cat-chip px-4 py-1.5 rounded-full text-xs font-extrabold bg-[#3b82f6] text-white border border-[#3b82f6] shadow-[0_0_14px_rgba(59,130,246,0.35)] shrink-0 transition-all'
+          : 'cat-chip px-4 py-1.5 rounded-full text-xs font-bold bg-[#121926] text-[#94a3b8] hover:text-white border border-[#222e42] hover:border-[#3b82f6]/60 shrink-0 transition-all';
+      });
+      renderHomeGrid();
+    }
+
+    function handleSearch(val) {
+      searchQuery = val;
+      if (!document.getElementById('view-home').classList.contains('hidden')) {
+        renderHomeGrid();
+      } else {
+        showHome();
+      }
+    }
+
+    function getFilteredVideos() {
+      const q = searchQuery.trim().toLowerCase();
+      return videos
+        .map((v, idx) => ({ ...v, originalIndex: idx }))
+        .filter((v) => {
+          const matchesQuery = !q || v.title.toLowerCase().includes(q);
+          if (!matchesQuery) return false;
+          if (activeCategory === 'short') return v.durationSec > 0 && v.durationSec <= 60;
+          if (activeCategory === 'long') return v.durationSec > 60;
+          return true;
+        });
+    }
+
+    /* -------------------- RENDER HOME & PLAYLIST -------------------- */
+    function renderHomeGrid() {
+      const grid = document.getElementById('videoGrid');
+      const noRes = document.getElementById('noResults');
+      const empty = document.getElementById('emptyState');
+
+      if (videos.length === 0) {
+        grid.innerHTML = '';
+        noRes.classList.add('hidden');
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      const filtered = getFilteredVideos();
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        noRes.classList.remove('hidden');
+        return;
+      }
+
+      noRes.classList.add('hidden');
+      grid.innerHTML = filtered.map((v) => `
+        <article onclick="openPlayer(${v.originalIndex})" class="group bg-[#121926] border border-[#222e42] hover:border-[#3b82f6] rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(59,130,246,0.16)]">
+          <div class="relative aspect-video bg-[#0b0f19] flex items-center justify-center overflow-hidden">
+            ${
+              v.thumbnail
+                ? `<img src="${v.thumbnail}" alt="${v.title}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />`
+                : `<div class="w-14 h-14 rounded-full bg-[#172133] border border-[#222e42] group-hover:border-[#3b82f6] group-hover:bg-[#3b82f6]/20 flex items-center justify-center transition-all shadow-lg">
+                     <svg class="w-7 h-7 text-[#60a5fa] mr-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                   </div>`
+            }
+            ${
+              v.duration
+                ? `<span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-[#0b0f19]/90 border border-[#222e42] text-[11px] font-mono font-bold text-white">${v.duration}</span>`
+                : ''
+            }
+          </div>
+          <div class="p-3.5">
+            <h3 class="text-sm font-bold text-white line-clamp-2 group-hover:text-[#60a5fa] transition-colors">${v.title}</h3>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function renderPlaylist() {
+      document.getElementById('playlistCount').textContent = `${videos.length} فيديو`;
+      document.getElementById('playlistContainer').innerHTML = videos.map((v, i) => `
+        <div onclick="openPlayer(${i})" class="flex items-center gap-3 p-2.5 rounded-xl bg-[#172133] border ${i === currentIndex ? 'card-active-glow' : 'border-[#222e42] hover:border-[#3b82f6]/60'} cursor-pointer transition-all">
+          <div class="relative w-20 h-12 rounded-lg bg-[#0b0f19] border border-[#222e42] flex items-center justify-center shrink-0 overflow-hidden">
+            ${
+              v.thumbnail
+                ? `<img src="${v.thumbnail}" alt="${v.title}" class="w-full h-full object-cover" />`
+                : `<svg class="w-5 h-5 ${i === currentIndex ? 'text-[#3b82f6]' : 'text-[#94a3b8]'}" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>`
+            }
+            ${
+              v.duration
+                ? `<span class="absolute bottom-0.5 left-0.5 px-1 rounded bg-black/80 text-[10px] font-mono text-white">${v.duration}</span>`
+                : ''
+            }
+          </div>
+          <h4 class="text-xs font-bold text-white line-clamp-2 flex-1">${v.title}</h4>
+        </div>
+      `).join('');
+    }
+
+    /* -------------------- VIEWS -------------------- */
+    function showHome() {
+      const v = document.getElementById('videoEl');
+      v.pause();
+      document.getElementById('view-player').classList.add('hidden');
+      document.getElementById('view-home').classList.remove('hidden');
+      renderHomeGrid();
+    }
+
+    function openPlayer(index) {
+      if (index < 0 || index >= videos.length) return;
+      currentIndex = index;
+      const item = videos[index];
+      const v = document.getElementById('videoEl');
+
+      document.getElementById('view-home').classList.add('hidden');
+      document.getElementById('view-player').classList.remove('hidden');
+      document.getElementById('playerTitle').textContent = item.title;
+      document.getElementById('playerDescription').textContent = item.title;
+
+      v.src = item.url;
+      v.playbackRate = parseFloat(document.getElementById('ytSpeed').value || '1');
+      v.play().catch(() => {});
+      renderPlaylist();
+      showControls();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function playNextVideo() {
+      if (videos.length === 0) return;
+      const next = (currentIndex + 1) % videos.length;
+      openPlayer(next);
+    }
+
+    /* -------------------- YOUTUBE PLAYER ENGINE -------------------- */
+    const videoEl = document.getElementById('videoEl');
+    const ytPlayer = document.getElementById('ytPlayer');
+    const ytRipple = document.getElementById('ytRipple');
+    const ytRippleIcon = document.getElementById('ytRippleIcon');
+    const ytPlayIcon = document.getElementById('ytPlayIcon');
+    const ytVolIcon = document.getElementById('ytVolIcon');
+    const ytVolSlider = document.getElementById('ytVolSlider');
+    const ytProgressContainer = document.getElementById('ytProgressContainer');
+    const ytProgressBar = document.getElementById('ytProgressBar');
+    const ytProgressThumb = document.getElementById('ytProgressThumb');
+    const ytBufferBar = document.getElementById('ytBufferBar');
+    const ytTooltip = document.getElementById('ytTooltip');
+    const ytTime = document.getElementById('ytTime');
+
+    function triggerRipple(isPlaying) {
+      ytRippleIcon.innerHTML = isPlaying
+        ? '<path d="M8 5v14l11-7z"/>'
+        : '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+      ytRipple.classList.remove('animate');
+      void ytRipple.offsetWidth;
+      ytRipple.classList.add('animate');
+    }
+
+    function togglePlay() {
+      if (videoEl.paused) {
+        videoEl.play().catch(() => {});
+        triggerRipple(true);
+      } else {
+        videoEl.pause();
+        triggerRipple(false);
+      }
+      showControls();
+    }
+
+    function seekBy(seconds) {
+      videoEl.currentTime = Math.max(0, Math.min(videoEl.duration || 0, (videoEl.currentTime || 0) + seconds));
+      const badge = document.getElementById(seconds < 0 ? 'skipBackBadge' : 'skipFwdBadge');
+      badge.classList.add('show');
+      setTimeout(() => badge.classList.remove('show'), 550);
+      showControls();
+    }
+
+    function toggleMute() {
+      videoEl.muted = !videoEl.muted;
+      updateVolUI();
+    }
+
+    function setVolume(val) {
+      videoEl.volume = parseFloat(val);
+      videoEl.muted = videoEl.volume === 0;
+      updateVolUI();
+    }
+
+    function updateVolUI() {
+      if (videoEl.muted || videoEl.volume === 0) {
+        ytVolIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>';
+      } else {
+        ytVolIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM19.07 4.93a10 10 0 010 14.14"/>';
+      }
+      ytVolSlider.value = videoEl.muted ? 0 : videoEl.volume;
+    }
+
+    function setSpeed(val) {
+      videoEl.playbackRate = parseFloat(val);
+    }
+
+    async function togglePiP() {
+      try {
+        if (document.pictureInPictureElement) await document.exitPictureInPicture();
+        else await videoEl.requestPictureInPicture();
+      } catch {}
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) ytPlayer.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    }
+
+    function showControls() {
+      ytPlayer.classList.remove('controls-hidden');
+      clearTimeout(controlsTimer);
+      if (!videoEl.paused) {
+        controlsTimer = setTimeout(() => ytPlayer.classList.add('controls-hidden'), 2600);
+      }
+    }
+
+    // Video Events
+    videoEl.addEventListener('play', () => {
+      ytPlayIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+      showControls();
+    });
+    videoEl.addEventListener('pause', () => {
+      ytPlayIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+      ytPlayer.classList.remove('controls-hidden');
+    });
+    videoEl.addEventListener('ended', () => {
+      if (videos.length > 1) playNextVideo();
+    });
+    videoEl.addEventListener('timeupdate', () => {
+      const cur = videoEl.currentTime || 0;
+      const dur = videoEl.duration || 0;
+      const pct = dur ? (cur / dur) * 100 : 0;
+      ytProgressBar.style.width = `${pct}%`;
+      ytProgressThumb.style.left = `${pct}%`;
+      ytTime.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+    });
+    videoEl.addEventListener('progress', () => {
+      if (videoEl.duration > 0 && videoEl.buffered.length > 0) {
+        const end = videoEl.buffered.end(videoEl.buffered.length - 1);
+        ytBufferBar.style.width = `${Math.min(100, (end / videoEl.duration) * 100)}%`;
+      }
+    });
+
+    // Click & Double-Tap Layer
+    let lastTap = 0;
+    document.getElementById('ytClickLayer').addEventListener('click', (e) => {
+      const now = Date.now();
+      const rect = e.currentTarget.getBoundingClientRect();
+      const xPct = (e.clientX - rect.left) / rect.width;
+      if (now - lastTap < 280) {
+        if (xPct < 0.35) seekBy(-10);
+        else if (xPct > 0.65) seekBy(10);
+        else toggleFullscreen();
+      } else {
+        togglePlay();
+      }
+      lastTap = now;
+    });
+
+    ytPlayer.addEventListener('mousemove', showControls);
+    ytPlayer.addEventListener('touchstart', showControls, { passive: true });
+
+    // Scrub Bar Dragging + Tooltip
+    function scrubFromEvent(e) {
+      const rect = ytProgressContainer.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      ytTooltip.style.left = `${pct * 100}%`;
+      ytTooltip.textContent = formatTime(pct * (videoEl.duration || 0));
+      return pct;
+    }
+
+    ytProgressContainer.addEventListener('mousemove', scrubFromEvent);
+    ytProgressContainer.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      ytProgressContainer.classList.add('dragging');
+      const pct = scrubFromEvent(e);
+      if (videoEl.duration) videoEl.currentTime = pct * videoEl.duration;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const pct = scrubFromEvent(e);
+      if (videoEl.duration) videoEl.currentTime = pct * videoEl.duration;
+    });
+    window.addEventListener('mouseup', () => {
+      if (!isDragging) return;
+      isDragging = false;
+      ytProgressContainer.classList.remove('dragging');
+    });
+
+    // Keyboard Shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (document.getElementById('view-player').classList.contains('hidden')) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      switch (e.key.toLowerCase()) {
+        case ' ':
+        case 'k': e.preventDefault(); togglePlay(); break;
+        case 'arrowleft': e.preventDefault(); seekBy(-5); break;
+        case 'arrowright': e.preventDefault(); seekBy(5); break;
+        case 'j': seekBy(-10); break;
+        case 'l': seekBy(10); break;
+        case 'm': toggleMute(); break;
+        case 'f': toggleFullscreen(); break;
+        case 'arrowup': e.preventDefault(); setVolume(Math.min(1, videoEl.volume + 0.1)); break;
+        case 'arrowdown': e.preventDefault(); setVolume(Math.max(0, videoEl.volume - 0.1)); break;
+      }
+    });
+
+    /* -------------------- INIT -------------------- */
+    window.addEventListener('DOMContentLoaded', loadRepositoryVideos);
+  </script>
+</body>
+</html>
